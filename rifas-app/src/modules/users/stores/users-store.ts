@@ -7,10 +7,27 @@ import type { User } from 'src/modules/auth/stores/auth-store';
  */
 export interface CreateUserPayload {
     email: string;
-    password: string;
+    password?: string;
     name: string;
     role: 'admin' | 'user';
     personId?: number;
+}
+
+/**
+ * Invitación de acceso generada por el backend.
+ */
+export interface Invitation {
+    token: string;
+    expiresAt: string;
+}
+
+/**
+ * Construye la URL completa de una invitación.
+ * @param token Token de invitación
+ * @returns URL absoluta (modo hash)
+ */
+export function buildInvitationUrl(token: string): string {
+    return `${window.location.origin}${window.location.pathname}#/invitation/${token}`;
 }
 
 /**
@@ -79,9 +96,13 @@ export const useUsersStore = defineStore('users', {
             this.loading = true;
             this.error = null;
             try {
-                const { data } = await api.post<User>('/users', payload);
-                this.users.unshift(data);
-                return data;
+                const { data } = await api.post<User & { invitation?: Invitation }>(
+                    '/users',
+                    payload,
+                );
+                const { invitation, ...user } = data;
+                this.users.unshift(user);
+                return { user, invitation };
             } catch (err) {
                 this.error = (err as Error).message;
                 throw err;
@@ -108,6 +129,16 @@ export const useUsersStore = defineStore('users', {
             } finally {
                 this.loading = false;
             }
+        },
+
+        /**
+         * Regenera el enlace de invitación de un usuario.
+         * @param id ID del usuario
+         * @returns Invitación con token y caducidad
+         */
+        async regenerateInvitation(id: number) {
+            const { data } = await api.post<Invitation>(`/users/${id}/invitation`);
+            return data;
         },
 
         /**

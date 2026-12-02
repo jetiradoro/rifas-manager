@@ -1,9 +1,8 @@
 import { Injectable, UnauthorizedException } from '@nestjs/common';
 import { JwtService } from '@nestjs/jwt';
-import { UsersService } from '../users/users.service';
+import { UsersService, SafeUser } from '../users/users.service';
 import { RegisterDto } from './dto/register.dto';
 import { LoginDto } from './dto/login.dto';
-import { User } from '@prisma/client';
 import { JwtPayload } from './strategies/jwt.strategy';
 
 /**
@@ -61,7 +60,9 @@ export class AuthService {
         name: string;
         avatar?: string;
     }) {
-        let user = await this.usersService.findByGoogleId(googleUser.googleId);
+        let user: SafeUser | null = await this.usersService.findByGoogleId(
+            googleUser.googleId,
+        );
 
         if (!user) {
             // Si no existe, buscar por email
@@ -88,11 +89,29 @@ export class AuthService {
     }
 
     /**
+     * Obtiene los datos del invitado asociado a un token vigente.
+     * @param token Token de invitación
+     * @returns Nombre y email
+     */
+    getInvitation(token: string) {
+        return this.usersService.findByInvitation(token);
+    }
+
+    /**
+     * Acepta una invitación y establece la contraseña.
+     * @param token Token de invitación
+     * @param password Nueva contraseña
+     */
+    acceptInvitation(token: string, password: string) {
+        return this.usersService.acceptInvitation(token, password);
+    }
+
+    /**
      * Genera el token JWT y la respuesta de autenticación.
      * @param user Usuario autenticado
      * @returns Token JWT y datos del usuario
      */
-    private generateAuthResponse(user: User) {
+    private generateAuthResponse(user: SafeUser) {
         const payload: JwtPayload = {
             sub: user.id,
             email: user.email,

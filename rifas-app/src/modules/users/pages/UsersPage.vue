@@ -9,6 +9,7 @@
         :user="user"
         @edit="openForm"
         @delete="handleDelete"
+        @invite="handleInvite"
       />
 
       <q-card v-if="usersStore.users.length === 0 && !usersStore.loading" flat bordered>
@@ -24,6 +25,15 @@
     <q-dialog v-model="formOpen" persistent>
       <UserForm :user="editingUser" @saved="onSaved" @cancel="closeForm" />
     </q-dialog>
+
+    <q-dialog v-model="inviteOpen">
+      <InvitationDialog
+        v-if="invite"
+        :user-name="invite.userName"
+        :invitation="invite.invitation"
+        @close="inviteOpen = false"
+      />
+    </q-dialog>
   </q-page>
 </template>
 
@@ -31,16 +41,19 @@
 import PageAddButton from 'src/components/common/PageAddButton.vue';
 import { onMounted, ref } from 'vue';
 import { useQuasar } from 'quasar';
-import { useUsersStore } from 'src/modules/users/stores/users-store';
+import { useUsersStore, type Invitation } from 'src/modules/users/stores/users-store';
 import type { User } from 'src/modules/auth/stores/auth-store';
 import UserItem from 'src/modules/users/components/UserItem.vue';
 import UserForm from 'src/modules/users/components/UserForm.vue';
+import InvitationDialog from 'src/modules/users/components/InvitationDialog.vue';
 
 const $q = useQuasar();
 const usersStore = useUsersStore();
 
 const formOpen = ref(false);
 const editingUser = ref<User | null>(null);
+const inviteOpen = ref(false);
+const invite = ref<{ userName: string; invitation: Invitation } | null>(null);
 
 onMounted(async () => {
   await usersStore.fetchUsers();
@@ -66,13 +79,36 @@ function closeForm() {
 /**
  * Maneja el evento de guardado del formulario.
  */
-function onSaved() {
+function onSaved(invitation?: Invitation, userName = '') {
+  const wasEditing = !!editingUser.value;
   closeForm();
   $q.notify({
     type: 'positive',
-    message: editingUser.value ? 'Usuario actualizado' : 'Usuario creado',
+    message: wasEditing ? 'Usuario actualizado' : 'Usuario creado',
     position: 'top',
   });
+  if (invitation) {
+    invite.value = { userName, invitation };
+    inviteOpen.value = true;
+  }
+}
+
+/**
+ * Regenera el enlace de acceso de un usuario y lo muestra.
+ * @param user Usuario al que restaurar el acceso
+ */
+async function handleInvite(user: User) {
+  try {
+    const invitation = await usersStore.regenerateInvitation(user.id);
+    invite.value = { userName: user.name, invitation };
+    inviteOpen.value = true;
+  } catch {
+    $q.notify({
+      type: 'negative',
+      message: 'Error al generar el enlace',
+      position: 'top',
+    });
+  }
 }
 
 /**

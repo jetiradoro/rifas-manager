@@ -6,10 +6,12 @@ import {
   UseGuards,
   Req,
   Res,
+  Param,
 } from '@nestjs/common';
 import { AuthService } from './auth.service';
 import { RegisterDto } from './dto/register.dto';
 import { LoginDto } from './dto/login.dto';
+import { AcceptInvitationDto } from './dto/accept-invitation.dto';
 import { GoogleAuthGuard } from './guards/google-auth.guard';
 import { CurrentUser } from './decorators/current-user.decorator';
 import { Roles } from './decorators/roles.decorator';
@@ -48,6 +50,32 @@ export class AuthController {
   @Post('login')
   login(@Body() loginDto: LoginDto) {
     return this.authService.login(loginDto);
+  }
+
+  /**
+   * Consulta los datos del usuario asociado a una invitación vigente.
+   * @param token Token de invitación
+   * @returns Nombre y email del invitado
+   */
+  @Public()
+  @Get('invitations/:token')
+  getInvitation(@Param('token') token: string) {
+    return this.authService.getInvitation(token);
+  }
+
+  /**
+   * Acepta la invitación: establece la contraseña e invalida el enlace.
+   * @param token Token de invitación
+   * @param dto Nueva contraseña
+   */
+  @Public()
+  @Post('invitations/:token/accept')
+  async acceptInvitation(
+    @Param('token') token: string,
+    @Body() dto: AcceptInvitationDto,
+  ) {
+    await this.authService.acceptInvitation(token, dto.password);
+    return { success: true };
   }
 
   /**

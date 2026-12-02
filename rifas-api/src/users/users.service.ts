@@ -11,6 +11,22 @@ import { UpdateProfileDto } from './dto/update-profile.dto';
 import { UpdatePasswordDto } from './dto/update-password.dto';
 import { User, Role } from '@prisma/client';
 import * as bcrypt from 'bcrypt';
+import { createHash, randomBytes } from 'crypto';
+
+/** Vigencia de un enlace de invitación (24 horas). */
+const INVITATION_TTL_MS = 24 * 60 * 60 * 1000;
+
+/** Campos sensibles que nunca deben salir en las respuestas de la API. */
+const SENSITIVE_FIELDS = { password: true, inviteTokenHash: true } as const;
+
+/** Usuario sin campos sensibles. */
+export type SafeUser = Omit<User, 'password' | 'inviteTokenHash'>;
+
+/** Enlace de invitación generado. */
+export interface Invitation {
+  token: string;
+  expiresAt: Date;
+}
 
 /**
  * Servicio para la gestión de usuarios del sistema.
@@ -24,7 +40,7 @@ export class UsersService {
    * @param createUserDto Datos del usuario
    * @returns Usuario creado
    */
-  async create(createUserDto: CreateUserDto): Promise<User> {
+  async create(createUserDto: CreateUserDto): Promise<SafeUser> {
     const { email, password, personId, ...rest } = createUserDto;
 
     // Verificar email único
@@ -72,6 +88,7 @@ export class UsersService {
         personId,
         ...rest,
       },
+      omit: SENSITIVE_FIELDS,
     });
   }
 
@@ -79,8 +96,9 @@ export class UsersService {
    * Obtiene todos los usuarios.
    * @returns Lista de usuarios
    */
-  async findAll(): Promise<User[]> {
+  async findAll(): Promise<SafeUser[]> {
     return this.prisma.user.findMany({
+      omit: SENSITIVE_FIELDS,
       include: {
         person: true,
       },
@@ -95,9 +113,10 @@ export class UsersService {
    * @param id ID del usuario
    * @returns Usuario encontrado
    */
-  async findOne(id: number): Promise<User> {
+  async findOne(id: number): Promise<SafeUser> {
     const user = await this.prisma.user.findUnique({
       where: { id },
+      omit: SENSITIVE_FIELDS,
       include: {
         person: true,
       },
@@ -144,7 +163,7 @@ export class UsersService {
    * @param updateUserDto Datos a actualizar
    * @returns Usuario actualizado
    */
-  async update(id: number, updateUserDto: UpdateUserDto): Promise<User> {
+  async update(id: number, updateUserDto: UpdateUserDto): Promise<SafeUser> {
     // Verificar que existe
     await this.findOne(id);
 
@@ -200,6 +219,7 @@ export class UsersService {
         personId,
         ...rest,
       },
+      omit: SENSITIVE_FIELDS,
     });
   }
 
@@ -208,11 +228,12 @@ export class UsersService {
    * @param id ID del usuario
    * @returns Usuario eliminado
    */
-  async remove(id: number): Promise<User> {
+  async remove(id: number): Promise<SafeUser> {
     await this.findOne(id);
 
     return this.prisma.user.delete({
       where: { id },
+      omit: SENSITIVE_FIELDS,
     });
   }
 
@@ -250,7 +271,7 @@ export class UsersService {
   async updateProfile(
     id: number,
     updateProfileDto: UpdateProfileDto,
-  ): Promise<User> {
+  ): Promise<SafeUser> {
     await this.findOne(id);
 
     const { email, name } = updateProfileDto;
@@ -273,6 +294,7 @@ export class UsersService {
         email,
         name,
       },
+      omit: SENSITIVE_FIELDS,
       include: {
         person: true,
       },
@@ -288,8 +310,8 @@ export class UsersService {
   async updatePassword(
     id: number,
     updatePasswordDto: UpdatePasswordDto,
-  ): Promise<User> {
-    const user = await this.findOne(id);
+  ): Promise<SafeUser> {
+    await this.findOne(id);
 
     // Verificar que el usuario tenga contraseña
     // if (!user.password) {
@@ -316,9 +338,85 @@ export class UsersService {
       data: {
         password: hashedPassword,
       },
+      omit: SENSITIVE_FIELDS,
       include: {
         person: true,
       },
     });
+  }
+
+  /**
+   * Genera (o regenera) el enlace de invitación de un usuario. Invalida el anterior.
+   * @param id ID del usuario
+   * @returns Token en claro (solo se devuelve aquí) y fecha de caducidad
+   */
+  async createInvitation(id: number): Promise<Invitation> {
+    await this.findOne(id);
+
+    const token = randomBytes(32).toString('base64url');
+    const expiresAt = new Date(Date.now() + INVITATION_TTL_MS);
+
+    await this.prisma.user.update({
+      where: { id },
+      data: { inviteTokenHash: this.hashToken(token), inviteExpiresAt: expiresAt },
+    });
+
+    return { token, expiresAt };
+  }
+
+  /**
+   * Obtiene los datos públicos del usuario asociado a una invitación vigente.
+   * @param token Token de invitación en claro
+   * @returns Nombre y email del usuario invitado
+   */
+  async findByInvitation(token: string): Promise<{ name: string; email: string }> {
+    const user = await this.prisma.user.findFirst({
+      where: {
+        inviteTokenHash: this.hashToken(token),
+        inviteExpiresAt: { gt: new Date() },
+      },
+      select: { name: true, email: true },
+    });
+
+    if (!user) {
+      throw new NotFoundException('La invitación no es válida o ha caducado.');
+    }
+
+    return user;
+  }
+
+  /**
+   * Establece la contraseña del usuario invitado e invalida el enlace.
+   * @param token Token de invitación en claro
+   * @param password Nueva contraseña sin hashear
+   */
+  async acceptInvitation(token: string, password: string): Promise<void> {
+    const hashedPassword = await bcrypt.hash(password, 10);
+
+    // updateMany con condición de vigencia: atómico, el enlace solo sirve una vez
+    const { count } = await this.prisma.user.updateMany({
+      where: {
+        inviteTokenHash: this.hashToken(token),
+        inviteExpiresAt: { gt: new Date() },
+      },
+      data: {
+        password: hashedPassword,
+        inviteTokenHash: null,
+        inviteExpiresAt: null,
+      },
+    });
+
+    if (count === 0) {
+      throw new NotFoundException('La invitación no es válida o ha caducado.');
+    }
+  }
+
+  /**
+   * Calcula el hash SHA-256 de un token de invitación.
+   * @param token Token en claro
+   * @returns Hash hexadecimal
+   */
+  private hashToken(token: string): string {
+    return createHash('sha256').update(token).digest('hex');
   }
 }

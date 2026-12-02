@@ -19,6 +19,14 @@
         </q-card-section>
         <q-separator />
         <q-card-actions align="right">
+            <q-btn
+                flat
+                no-caps
+                color="primary"
+                icon="link"
+                label="Restaurar acceso"
+                @click="emit('invite', user)"
+            />
             <EditButton @click="emitEdit" />
             <DeleteButton @click="emitDelete" />
         </q-card-actions>
@@ -37,6 +45,7 @@ const props = defineProps<{
 const emit = defineEmits<{
     edit: [user: User];
     delete: [user: User];
+    invite: [user: User];
 }>();
 
 /**

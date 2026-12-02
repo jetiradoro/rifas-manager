@@ -30,8 +30,24 @@ export class UsersController {
      * @returns Usuario creado
      */
     @Post()
-    create(@Body() createUserDto: CreateUserDto) {
-        return this.usersService.create(createUserDto);
+    async create(@Body() createUserDto: CreateUserDto) {
+        const user = await this.usersService.create(createUserDto);
+        // Sin contraseña ni Google: se genera enlace de invitación
+        if (!createUserDto.password && !createUserDto.googleId) {
+            const invitation = await this.usersService.createInvitation(user.id);
+            return { ...user, invitation };
+        }
+        return user;
+    }
+
+    /**
+     * Regenera el enlace de invitación (acceso) de un usuario.
+     * @param id ID del usuario
+     * @returns Token y fecha de caducidad
+     */
+    @Post(':id/invitation')
+    createInvitation(@Param('id', ParseIntPipe) id: number) {
+        return this.usersService.createInvitation(id);
     }
 
     /**

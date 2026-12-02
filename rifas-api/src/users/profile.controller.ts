@@ -20,9 +20,7 @@ export class ProfileController {
   @Get()
   async getProfile(@CurrentUser() user: User) {
     const userProfile = await this.usersService.findOne(user.id);
-    // eslint-disable-next-line @typescript-eslint/no-unused-vars
-    const { password, ...profileData } = userProfile;
-    return profileData;
+    return userProfile;
   }
 
   /**
@@ -40,9 +38,7 @@ export class ProfileController {
       user.id,
       updateProfileDto,
     );
-    // eslint-disable-next-line @typescript-eslint/no-unused-vars
-    const { password, ...profileData } = updatedUser;
-    return profileData;
+    return updatedUser;
   }
 
   /**
@@ -67,8 +63,6 @@ export class ProfileController {
       user.id,
       updatePasswordDto,
     );
-    // eslint-disable-next-line @typescript-eslint/no-unused-vars
-    const { password, ...profileData } = updatedUser;
-    return profileData;
+    return updatedUser;
   }
 }

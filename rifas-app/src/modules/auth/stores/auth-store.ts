@@ -210,6 +210,9 @@ export const useAuthStore = defineStore('auth', {
      * @param authData Datos de autenticación
      */
     setAuth(authData: AuthResponse) {
+      if (!authData?.access_token || !authData?.user) {
+        throw new Error('Respuesta de autenticación inválida del servidor');
+      }
       this.token = authData.access_token;
       this.user = authData.user;
       localStorage.setItem(TOKEN_KEY, authData.access_token);

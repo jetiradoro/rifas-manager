@@ -46,7 +46,8 @@ export default defineRouter(function (/* { store, ssrContext } */) {
     // Rutas públicas: permitir acceso
     if (isPublic) {
       // Si ya está autenticado y va a login/register, redirigir a home
-      if (authStore.isAuthenticated) {
+      const allowAuthenticated = to.matched.some((r) => r.meta.allowAuthenticated);
+      if (authStore.isAuthenticated && !allowAuthenticated) {
         next('/');
       } else {
         next();

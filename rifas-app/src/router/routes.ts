@@ -29,6 +29,12 @@ const routes: RouteRecordRaw[] = [
         component: () => import('src/modules/auth/pages/LoginPage.vue'),
         meta: { public: true },
       },
+      {
+        path: '/invitation/:token',
+        name: 'invitation',
+        component: () => import('src/modules/auth/pages/InvitationPage.vue'),
+        meta: { public: true, allowAuthenticated: true },
+      },
       // TODO: pendiente de mejorar la gestión de usuarios registrados libremente
       // {
       //   path: '/register',

@@ -39,7 +39,10 @@
          * Maneja el éxito del login.
          */
         async function onLoginSuccess() {
-          await router.push('/');
+          const failure = await router.push('/');
+          if (failure) {
+            console.error('Redirección tras login fallida', failure);
+          }
         }
 </script>
 

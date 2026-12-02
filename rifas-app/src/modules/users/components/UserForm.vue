@@ -23,15 +23,10 @@
                 :rules="emailRules"
             />
 
-            <q-input
-                v-if="!props.user"
-                v-model="formModel.password"
-                label="Contraseña"
-                type="password"
-                dense
-                outlined
-                :rules="passwordRules"
-            />
+            <div v-if="!props.user" class="text-caption text-grey-7">
+                Al guardar se generará un enlace de invitación (válido 24 h) para que el
+                usuario defina su contraseña.
+            </div>
 
             <q-select
                 v-model="formModel.role"
@@ -78,6 +73,7 @@ import { computed, reactive, ref } from 'vue';
 import { useQuasar } from 'quasar';
 import {
     useUsersStore,
+    type Invitation,
     type CreateUserPayload,
     type UpdateUserPayload,
 } from 'src/modules/users/stores/users-store';
@@ -88,7 +84,6 @@ import { SaveButton, CancelButton } from 'src/components/buttons';
 interface FormModel {
     name: string;
     email: string;
-    password: string;
     role: 'admin' | 'user' | '';
     personId: number | null;
 }
@@ -98,7 +93,7 @@ const props = defineProps<{
 }>();
 
 const emit = defineEmits<{
-    saved: [];
+    saved: [invitation?: Invitation, userName?: string];
     cancel: [];
 }>();
 
@@ -111,7 +106,6 @@ const loading = ref(false);
 const formModel = reactive<FormModel>({
     name: props.user?.name ?? '',
     email: props.user?.email ?? '',
-    password: '',
     role: props.user?.role ?? '',
     personId: props.user?.personId ?? null,
 });
@@ -135,14 +129,6 @@ const title = computed(() => (props.user ? 'Editar Usuario' : 'Nuevo Usuario'));
 const emailRules = [
     (val: string) => !!val || 'El email es obligatorio',
     (val: string) => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(val) || 'Email no válido',
-];
-
-/**
- * Reglas de validación de la contraseña.
- */
-const passwordRules = [
-    (val: string) => !!val || 'La contraseña es obligatoria',
-    (val: string) => val.length >= 6 || 'Mínimo 6 caracteres',
 ];
 
 /**
@@ -189,15 +175,6 @@ function validateForm(): boolean {
         return false;
     }
 
-    if (!props.user && !formModel.password) {
-        $q.notify({
-            type: 'negative',
-            message: 'La contraseña es obligatoria',
-            position: 'top',
-        });
-        return false;
-    }
-
     return true;
 }
 
@@ -224,13 +201,14 @@ async function submit() {
             const createPayload: CreateUserPayload = {
                 name: formModel.name,
                 email: formModel.email,
-                password: formModel.password,
                 role: formModel.role as 'admin' | 'user',
             };
             if (formModel.personId !== null) {
                 createPayload.personId = formModel.personId;
             }
-            await usersStore.createUser(createPayload);
+            const { invitation } = await usersStore.createUser(createPayload);
+            emit('saved', invitation, formModel.name);
+            return;
         }
 
         emit('saved');
