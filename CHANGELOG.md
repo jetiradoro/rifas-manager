@@ -1,5 +1,12 @@
 # CONTROL DE VERSIONES
 
+## v1.7.0 - 2026-12-02
+
+### Novedades
+- Nuevo sistema de invitación de usuarios.
+
+---
+
 ## v1.6.0 - 2026-11-19
 
 ### Novedades
