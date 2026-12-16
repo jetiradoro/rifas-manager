@@ -28,6 +28,11 @@ export default boot(({ app }) => {
   api.interceptors.response.use(
     (response) => response,
     (error) => {
+      // Sesión caducada al arrancar: se gestiona con un logout silencioso (no es un error
+      // para el usuario, y rompería p. ej. la landing pública con un aviso "Unauthorized").
+      if (error.response?.status === 401 && error.config?.url === '/auth/me') {
+        return Promise.reject(error instanceof Error ? error : new Error('Unauthorized'));
+      }
       const data = error.response?.data;
       const responseMessage = typeof data === 'string' ? data : data?.message || data?.error;
       const message = responseMessage || error.message || 'Se produjo un error en la petición';

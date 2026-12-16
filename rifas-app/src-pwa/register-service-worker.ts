@@ -28,7 +28,9 @@ register(process.env.SERVICE_WORKER_FILE, {
   },
 
   updated(/* registration */) {
-    // console.log('New content is available; please refresh.')
+    // Nueva versión ya activa (skipWaiting + clientsClaim): se recarga para no
+    // seguir mostrando la versión anterior hasta que el usuario recargue a mano.
+    window.location.reload();
   },
 
   offline() {
