@@ -13,6 +13,7 @@
         dense
         dark
         filled
+        clearable
         use-input
         input-debounce="300"
         option-label="fullName"
@@ -216,7 +217,12 @@ function onPersonCreated() {
   showCreatePersonForm.value = false;
   // Recargar personas y seleccionar la recién creada
   void personsStore.fetchPersons().then(() => {
-    const lastPerson = personsStore.persons[0];
+    filteredPersons.value = personsWithFullName.value;
+    // La API ordena por nombre: la recién creada es la de mayor id
+    const lastPerson = personsStore.persons.reduce<Person | null>(
+      (max, p) => (!max || p.id > max.id ? p : max),
+      null,
+    );
     if (lastPerson) {
       selectedPerson.value = {
         ...lastPerson,
