@@ -1,0 +1,10 @@
+{
+  "headers": [
+    {
+      "source": "{index.html,sw.js,runtime-config.js,manifest.json,workbox-*.js}",
+      "headers": [
+        { "key": "Cache-Control", "value": "no-cache, no-store, max-age=0, must-revalidate" }
+      ]
+    }
+  ]
+}
