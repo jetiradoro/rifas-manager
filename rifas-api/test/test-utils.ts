@@ -7,6 +7,7 @@ export function createMockRifa(overrides?: Partial<Rifa>): Rifa {
   return {
     id: 1,
     name: 'Rifa Test',
+    slug: 'rifa-test',
     n_tickets: 100,
     fecha: new Date('2025-12-31'),
     n_prizes: 3,

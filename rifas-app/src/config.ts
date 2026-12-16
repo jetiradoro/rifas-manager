@@ -1,3 +1,5 @@
+import { sanitizeRefreshSeconds } from 'src/utils/helpers';
+
 /**
  * Configuración de la app leída desde variables de entorno.
  * Las variables con prefijo VITE_ se definen en .env y quasar.config.ts
@@ -23,5 +25,8 @@ export const appConfig = {
         runtimeConfig.VITE_CONTACT_ADDRESS || import.meta.env.VITE_CONTACT_ADDRESS || '',
     contactPhone: runtimeConfig.VITE_CONTACT_PHONE || import.meta.env.VITE_CONTACT_PHONE || '',
     jwt_token: runtimeConfig.VITE_JWT_TOKEN || import.meta.env.VITE_JWT_TOKEN || '',
+    publicRefreshSeconds: sanitizeRefreshSeconds(
+        runtimeConfig.VITE_PUBLIC_REFRESH_SECONDS || import.meta.env.VITE_PUBLIC_REFRESH_SECONDS,
+    ),
     demo_env: runtimeConfig.VITE_DEMO_ENV || import.meta.env.VITE_DEMO_ENV || 'false',
 };

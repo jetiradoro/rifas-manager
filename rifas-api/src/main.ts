@@ -1,10 +1,13 @@
 import { NestFactory } from '@nestjs/core';
+import { NestExpressApplication } from '@nestjs/platform-express';
 import { AppModule } from './app.module';
 import { ValidationPipe } from '@nestjs/common';
 import { DateFormatInterceptor } from './common/interceptors/date-format.interceptor';
 
 async function bootstrap() {
-  const app = await NestFactory.create(AppModule);
+  const app = await NestFactory.create<NestExpressApplication>(AppModule);
+  // La API va detrás de un proxy: necesario para ver la IP real (rate limit)
+  app.set('trust proxy', 1);
   app.enableCors({
     origin: true,
     credentials: true,

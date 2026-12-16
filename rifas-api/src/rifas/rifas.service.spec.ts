@@ -79,6 +79,62 @@ describe('RifasService', () => {
     });
   });
 
+  describe('slug y consulta pública', () => {
+    it('generateUniqueSlug añade sufijo si el slug ya existe', async () => {
+      prismaMock.rifa.findUnique
+        .mockResolvedValueOnce({ id: 1 } as any)
+        .mockResolvedValueOnce({ id: 2 } as any)
+        .mockResolvedValueOnce(null);
+
+      const slug = await service.generateUniqueSlug('Rifa Navidad');
+
+      expect(slug).toBe('rifa-navidad-3');
+    });
+
+    it('backfillSlugs asigna slug a las rifas sin él', async () => {
+      prismaMock.rifa.findMany.mockResolvedValue([
+        { id: 5, name: 'Sorteo Ñ' },
+      ] as any);
+      prismaMock.rifa.findUnique.mockResolvedValue(null);
+      prismaMock.rifa.update.mockResolvedValue({} as any);
+
+      const count = await service.backfillSlugs();
+
+      expect(count).toBe(1);
+      expect(prismaMock.rifa.update).toHaveBeenCalledWith({
+        where: { id: 5 },
+        data: { slug: 'sorteo-n' },
+      });
+    });
+
+    it('findPublicBySlug no expone datos de personas', async () => {
+      prismaMock.rifa.findUnique.mockResolvedValue({
+        name: 'R',
+        fecha: new Date('2026-01-01'),
+        n_prizes: 1,
+        prize_names: ['Cesta'],
+        tickets: [{ number: 1, status: 'paid' }],
+        prizes: [{ prizeOrder: 1, ticket: { number: 1 } }],
+      } as any);
+
+      const result = await service.findPublicBySlug('r');
+
+      expect(result.prizes).toEqual([
+        { order: 1, name: 'Cesta', ticketNumber: 1 },
+      ]);
+      expect(result.tickets).toEqual([{ number: 1, status: 'paid' }]);
+      const args = prismaMock.rifa.findUnique.mock.calls[0][0] as any;
+      expect(JSON.stringify(args.select)).not.toContain('person');
+    });
+
+    it('findPublicBySlug lanza NotFoundException si no existe', async () => {
+      prismaMock.rifa.findUnique.mockResolvedValue(null);
+      await expect(service.findPublicBySlug('x')).rejects.toThrow(
+        NotFoundException,
+      );
+    });
+  });
+
   describe('findAll', () => {
     it('debería retornar lista de rifas', async () => {
       const mockRifas = [

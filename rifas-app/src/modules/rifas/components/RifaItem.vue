@@ -42,11 +42,24 @@
       </div>
     </q-card-section>
     <q-separator />
-    <q-card-actions v-if="isAdmin" align="right">
-      <EditButton @click="emitEdit" />
-      <DeleteButton @click="openDeleteDialog" />
+    <q-card-actions align="right">
+      <q-btn
+        v-if="rifa.slug"
+        flat
+        no-caps
+        color="primary"
+        icon="link"
+        label="Enlace público"
+        @click="publicLinkDialog?.open()"
+      />
+      <template v-if="isAdmin">
+        <EditButton @click="emitEdit" />
+        <DeleteButton @click="openDeleteDialog" />
+      </template>
     </q-card-actions>
   </q-card>
+
+  <PublicLinkDialog v-if="rifa.slug" ref="publicLinkDialog" :slug="rifa.slug" />
 
   <DeleteConfirmDialog ref="deleteDialog" :message="deleteMessage" @confirm="handleDelete" />
 </template>
@@ -57,6 +70,7 @@ import { useQuasar } from 'quasar';
 import { useRifasStore, type Rifa } from 'src/modules/rifas/stores/rifas-store';
 import DeleteConfirmDialog from 'src/components/common/DeleteConfirmDialog.vue';
 import { EditButton, DeleteButton } from 'src/components/buttons';
+import PublicLinkDialog from 'src/modules/rifas/components/PublicLinkDialog.vue';
 import { useAuthStore } from 'src/modules/auth/stores/auth-store';
 
 const authStore = useAuthStore();
@@ -74,6 +88,7 @@ const emit = defineEmits<{
 
 const rifasStore = useRifasStore();
 const $q = useQuasar();
+const publicLinkDialog = ref<InstanceType<typeof PublicLinkDialog> | null>(null);
 const deleteDialog = ref<InstanceType<typeof DeleteConfirmDialog> | null>(null);
 
 const winners = computed(() => props.rifa.prizes ?? []);

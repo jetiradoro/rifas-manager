@@ -1,5 +1,17 @@
 # CONTROL DE VERSIONES
 
+## v1.8.0 - 2026-12-16
+
+### Novedades
+- Landing pública por rifa (`/#/tickets/<slug>`): consulta de números libres, reservados y pagados
+  sin login, con buscador y filtro por estado, sin datos de personas. Se actualiza sola cada
+  5 s sin perder el scroll; el intervalo se cambia con `VITE_PUBLIC_REFRESH_SECONDS` (mínimo 2 s)
+- Botón «Enlace público» en cada tarjeta de rifa: copiar, compartir y abrir la URL
+- API: `GET /public/rifas/:slug` (sin autenticación, 60 peticiones/min por IP) y nuevo campo
+  `slug` en las rifas (migración; las rifas existentes lo generan al arrancar la API)
+
+---
+
 ## v1.7.0 - 2026-12-02
 
 ### Novedades

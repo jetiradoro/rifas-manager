@@ -10,6 +10,7 @@ datasource db {
 model Rifa {
   id          Int      @id @default(autoincrement())
   name        String   @unique
+  slug        String?  @unique
   n_tickets   Int
   fecha       DateTime
   n_prizes    Int

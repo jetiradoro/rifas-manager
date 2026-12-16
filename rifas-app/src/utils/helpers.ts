@@ -46,3 +46,22 @@ export function formatDateShort(isoDate: string): string {
     day: '2-digit',
   });
 }
+
+/**
+ * Normaliza el intervalo de refresco de la landing pública.
+ * @param value Valor configurado (segundos) como texto o número
+ * @param fallback Valor por defecto si es inválido (5)
+ * @param min Mínimo permitido (2)
+ * @returns Segundos de refresco válidos
+ */
+export function sanitizeRefreshSeconds(
+  value: string | number | undefined,
+  fallback = 5,
+  min = 2,
+): number {
+  const parsed = Number(value);
+  if (value === undefined || value === '' || !Number.isFinite(parsed) || parsed <= 0) {
+    return fallback;
+  }
+  return Math.max(min, parsed);
+}

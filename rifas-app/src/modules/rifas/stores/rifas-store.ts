@@ -16,6 +16,7 @@ export interface RifaPrize {
 export interface Rifa {
   id: number;
   name: string;
+  slug?: string | null;
   n_tickets: number;
   fecha: string;
   n_prizes: number;

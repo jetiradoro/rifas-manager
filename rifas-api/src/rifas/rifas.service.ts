@@ -1,19 +1,115 @@
 import {
   ConflictException,
   Injectable,
+  Logger,
   NotFoundException,
+  OnModuleInit,
 } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
 import { PrismaService } from '../prisma/prisma.service';
 import { CreateRifaDto } from './dto/create-rifa.dto';
 import { UpdateRifaDto } from './dto/update-rifa.dto';
+import { slugify } from '../common/utils/slug';
 
 /**
  * Servicio de dominio para operaciones CRUD sobre rifas.
  */
 @Injectable()
-export class RifasService {
+export class RifasService implements OnModuleInit {
+  private readonly logger = new Logger(RifasService.name);
+
   constructor(private readonly prisma: PrismaService) {}
+
+  /**
+   * Al arrancar, genera el slug de las rifas existentes que aún no lo tengan.
+   */
+  async onModuleInit(): Promise<void> {
+    try {
+      await this.backfillSlugs();
+    } catch (error) {
+      this.logger.error(`No se pudieron generar los slugs: ${error}`);
+    }
+  }
+
+  /**
+   * Genera el slug de todas las rifas que no lo tienen.
+   * @returns Número de rifas actualizadas
+   */
+  async backfillSlugs(): Promise<number> {
+    const rifas = await this.prisma.rifa.findMany({
+      where: { slug: null },
+      select: { id: true, name: true },
+      orderBy: { id: 'asc' },
+    });
+    for (const rifa of rifas) {
+      const slug = await this.generateUniqueSlug(rifa.name);
+      await this.prisma.rifa.update({ where: { id: rifa.id }, data: { slug } });
+    }
+    return rifas.length;
+  }
+
+  /**
+   * Genera un slug único a partir del nombre, añadiendo -2, -3… si colisiona.
+   * @param name Nombre de la rifa
+   * @returns Slug no usado por ninguna otra rifa
+   */
+  async generateUniqueSlug(name: string): Promise<string> {
+    const base = slugify(name);
+    let candidate = base;
+    let counter = 2;
+    while (
+      await this.prisma.rifa.findUnique({
+        where: { slug: candidate },
+        select: { id: true },
+      })
+    ) {
+      candidate = `${base}-${counter++}`;
+    }
+    return candidate;
+  }
+
+  /**
+   * Obtiene los datos públicos de una rifa por slug, sin datos de personas.
+   * @param slug Slug de la rifa
+   * @returns Nombre, fecha, premios (premio y número) y tickets (número y estado)
+   * @throws NotFoundException si no existe
+   */
+  async findPublicBySlug(slug: string) {
+    const rifa = await this.prisma.rifa.findUnique({
+      where: { slug },
+      select: {
+        name: true,
+        fecha: true,
+        n_prizes: true,
+        prize_names: true,
+        tickets: {
+          select: { number: true, status: true },
+          orderBy: { number: 'asc' },
+        },
+        prizes: {
+          select: { prizeOrder: true, ticket: { select: { number: true } } },
+          orderBy: { prizeOrder: 'asc' },
+        },
+      },
+    });
+    if (!rifa) {
+      throw new NotFoundException('Rifa no encontrada.');
+    }
+    const names = Array.isArray(rifa.prize_names)
+      ? (rifa.prize_names as string[])
+      : [];
+    return {
+      name: rifa.name,
+      fecha: rifa.fecha,
+      n_prizes: rifa.n_prizes,
+      prizes: rifa.prizes.map((p) => ({
+        order: p.prizeOrder,
+        name: names[p.prizeOrder - 1] ?? null,
+        ticketNumber: p.ticket.number,
+      })),
+      tickets: rifa.tickets,
+    };
+  }
 
   /**
    * Crea una rifa con los datos indicados y genera automáticamente sus tickets.
@@ -31,6 +127,7 @@ export class RifasService {
     const rifa = await this.prisma.rifa.create({
       data: {
         name: data.name,
+        slug: await this.generateUniqueSlug(data.name),
         n_tickets: data.n_tickets,
         fecha: new Date(data.fecha),
         n_prizes: data.n_prizes,

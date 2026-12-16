@@ -45,6 +45,14 @@ const routes: RouteRecordRaw[] = [
     ],
   },
 
+  // Landing pública de una rifa (solo consulta, sin layout de gestión)
+  {
+    path: '/tickets/:slug',
+    name: 'public-rifa',
+    component: () => import('src/modules/public/pages/PublicRifaPage.vue'),
+    meta: { public: true, allowAuthenticated: true },
+  },
+
   // Rutas protegidas (con layout y autenticación)
   {
     path: '/',

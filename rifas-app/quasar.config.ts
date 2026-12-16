@@ -62,6 +62,7 @@ export default defineConfig((ctx) => {
       env: {
         VITE_API_BASE: process.env.VITE_API_BASE ?? '',
         VITE_API_TOKEN: process.env.VITE_API_TOKEN ?? '',
+        VITE_PUBLIC_REFRESH_SECONDS: process.env.VITE_PUBLIC_REFRESH_SECONDS ?? '',
       },
       htmlVariables: {
         productName: packageJson.productName || 'Rifas Manager',

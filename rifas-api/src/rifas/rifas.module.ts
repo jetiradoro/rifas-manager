@@ -2,6 +2,7 @@ import { Module } from '@nestjs/common';
 import { PrismaModule } from '../prisma/prisma.module';
 import { RifasService } from './rifas.service';
 import { RifasController } from './rifas.controller';
+import { PublicRifasController } from './public-rifas.controller';
 import { TicketsModule } from '../tickets/tickets.module';
 
 /**
@@ -9,7 +10,7 @@ import { TicketsModule } from '../tickets/tickets.module';
  */
 @Module({
   imports: [PrismaModule, TicketsModule],
-  controllers: [RifasController],
+  controllers: [RifasController, PublicRifasController],
   providers: [RifasService],
 })
 export class RifasModule {}
